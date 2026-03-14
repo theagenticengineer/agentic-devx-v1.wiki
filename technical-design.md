@@ -12,7 +12,7 @@ No project should bootstrap its own SDLC. That infrastructure is extracted here,
 
 ### 1. Tech-Stack Agnostic
 
-Nothing in this repo assumes Ruby, TypeScript, Python, or any specific language. Language-specific tools (RuboCop, ESLint, pytest) are the project's responsibility. The DevContainer provides the universal layer: mise, lefthook, markdownlint, commitlint, Claude Code, Graphite.
+Nothing in this repo assumes Ruby, TypeScript, Python, or any specific language. Language-specific tools (RuboCop, ESLint, pytest) are the project's responsibility. The DevContainer provides the universal layer: mise, `.githooks/`, markdownlint, Claude Code, Graphite.
 
 ### 2. `mise` is the Universal Layer
 
@@ -28,7 +28,7 @@ Nothing in this repo assumes Ruby, TypeScript, Python, or any specific language.
 | Owned by DevContainer (SDLC) | Owned by Project (App) |
 |-------------------------------|----------------------|
 | Claude Code, Graphite CLI, gh CLI | PostgreSQL, Redis, Elasticsearch |
-| mise, lefthook, markdownlint, commitlint | Language runtimes (Ruby, Node, Python) |
+| mise, `.githooks/`, markdownlint | Language runtimes (Ruby, Node, Python) |
 | Claude Code hooks (PE/CE, metrics, journal) | App-specific quality gates (RuboCop, ESLint) |
 | Base CLAUDE.md, issue/PR templates | Project CLAUDE.md, workspace CLAUDE.md files |
 | Base CI workflow (Gemini review) | Extended CI (app tests, app linters, SARIF) |
@@ -49,9 +49,9 @@ Delivers the complete SDLC scaffold in a single PR via a 19-step choreography:
 - **DevContainer** — mise, Claude Code, Graphite CLI, gh CLI
 - **CI** — `scripts/ci-review.sh` + `.github/workflows/ci-review.yml` (Gemini review)
 - **Multi-layer review** — Claude self-review (layer 1), PAL cross-model (layer 2), Gemini CI (layer 3)
-- **lefthook** — pre-commit, commit-msg, post-checkout hooks
-- **Branch naming** — `type/issue-N-desc` validated on checkout
-- **commitlint** — `type(#N): message` enforced on commit
+- **`.githooks/`** — native git hooks (pre-commit, commit-msg, post-checkout). No lefthook, no commitlint.
+- **Branch naming** — `type/issue-N-desc` validated on checkout via `.githooks/post-checkout`
+- **Commit format** — `type(#N): message` validated via `.githooks/commit-msg` (shell script)
 - **markdownlint + mdformat** — markdown quality gates
 - **CLAUDE.md** — base constitution with enforceable rules
 - **Templates** — issue + PR templates
@@ -88,13 +88,13 @@ The bootstrap issue orders its 19 internal steps so each enforcement tool valida
 
 ```mermaid
 graph TB
-    S1["1. Create .github/ISSUE_TEMPLATE/sdlc.md"]:::step
+    S1["1. Create .github/ISSUE_TEMPLATE/issue.md"]:::step
     S2["2. Create /adx:create-issue skill (don't commit yet)"]:::step
-    S3["3. Use /adx:create-issue to create the bootstrap issue"]:::step
-    S4["4. Install mise + lefthook + branch naming hook"]:::step
+    S3["3. Create README.md using /adx:create-issue skill<br/>(tests the skill against the issue.md template)"]:::step
+    S4["4. Install mise + .githooks/ (pre-commit, commit-msg, post-checkout)<br/>+ git config core.hooksPath .githooks"]:::step
     S5["5. Create /adx:worktree skill"]:::step
     S6["6. Use /adx:worktree to create the first worktree<br/>(branch naming hook validates)"]:::step
-    S7["7. Install commitlint + commit non-markdown files<br/>(commit validated by commitlint)"]:::step
+    S7["7. Commit non-markdown files<br/>(commit validated by .githooks/commit-msg)"]:::step
     S8["8. Install markdownlint + mdformat"]:::step
     S9["9. Commit linted bootstrap markdown files"]:::step
     S10["10. CLAUDE.md base constitution + commit<br/>(linted by markdownlint)"]:::step
@@ -114,11 +114,11 @@ graph TB
 ```
 
 **Key properties:**
-- `/adx:create-issue` skill creates the issue that introduces it (step 2-3)
+- `/adx:create-issue` skill creates a README using the issue template it just introduced (step 2-3)
 - `/adx:worktree` skill creates the worktree with branch naming validation (step 5-6)
 - Issue template validates the issue that introduces it (step 1-3)
 - Branch naming hook validates its own branch (step 4-6)
-- Commitlint validates its own commit — markdown files deferred until markdownlint is ready (step 7-8-9)
+- `.githooks/commit-msg` validates its own commit — markdown files deferred until markdownlint is ready (step 7-8-9)
 - Markdownlint lints the templates and CLAUDE.md that it enables (step 8-10-11)
 - `/adx:review-pr` executes the review workflow it defines (step 16-18)
 - CI review script reviews its own PR locally (step 14-18)
@@ -147,14 +147,14 @@ graph TB
 
 1. `devcontainer build` succeeds
 2. `claude --version`, `gt --help`, `mise --version` pass inside container
-3. markdownlint and commitlint pass
+3. `.githooks/` hooks fire on git lifecycle events (pre-commit, commit-msg, post-checkout)
 4. Multi-layer review fires on every PR
 5. PE/CE coaching scores every prompt
 6. Metrics DB records every interaction
 7. Agent journal captures insights
-8. lefthook runs all hooks on git lifecycle events
-9. Branch protection blocks direct pushes to `main`
-10. All skills functional
+8. Branch protection blocks direct pushes to `main`
+9. All skills functional
+10. All dependencies pinned to resolved `x.x.x` versions
 11. A project can clone this, add a `docker-compose.yml`, and have the full SDLC active
 
 ---
